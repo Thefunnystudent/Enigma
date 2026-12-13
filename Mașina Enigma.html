@@ -1,0 +1,1147 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mașina Enigma</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Stencil+Display:wght@700;900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Stencil:wght@700;900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700&display=swap">
+<style>
+:root {
+  /* O mașină Enigma pe masa unui operator, 1940: carcasă neagră în cutie de stejar, lămpi chihlimbar,
+     caiet de chei tipărit cu cerneală roșie. Layout: mașina stă fixă în stânga ca unealtă; misiunile curg în dreapta. */
+  --bg: #1b1f1c;
+  --panel: #252a26;
+  --housing: #121413;
+  --line: rgba(235, 232, 222, .14);
+  --text: #ebe8de;
+  --muted: #a5ab9f;
+  --soft: #d6d8cf;
+  --paper: #ede4cd;
+  --paper-ink: #2a2620;
+  --red: #b3302a;
+  --brass: #c9a35b;
+  --lamp: #ffb54a;
+  --good: #93c66c;
+  --font-display: "Big Shoulders Stencil Display", "Big Shoulders Stencil", Impact, "Arial Narrow", sans-serif;
+  --font-mono: "Courier Prime", "Courier New", ui-monospace, monospace;
+  --font-body: "Lexend", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --k: 42px;
+  --kg: 7px;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background-color: var(--bg);
+  background-image: radial-gradient(ellipse 120% 60% at 50% 0%, #252b26 0%, var(--bg) 70%);
+  color: var(--text);
+  font: 400 17px/1.6 var(--font-body);
+  -webkit-font-smoothing: antialiased;
+  min-height: 100%;
+}
+h1, h2, h3 { margin: 0; text-wrap: balance; }
+p { margin: 0; }
+a { color: var(--brass); }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--lamp); outline-offset: 3px; border-radius: 6px; }
+[hidden] { display: none !important; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.eyebrow, .label { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .14em; }
+.eyebrow { color: var(--brass); }
+
+/* ---------- top bar ---------- */
+.topbar {
+  max-width: 1240px; margin: 0 auto; padding: 14px 20px;
+  display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap;
+}
+.brand { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.brand-mark { font: 900 24px/1 var(--font-display); letter-spacing: .08em; color: var(--lamp); }
+.brand-sub { color: var(--muted); }
+.progress { display: flex; align-items: center; gap: 10px; }
+.badges { display: flex; gap: 5px; }
+.badges .badge { width: 34px; height: 34px; }
+.progress-count { font-weight: 700; font-variant-numeric: tabular-nums; min-width: 3.2em; }
+
+.badge { display: block; overflow: visible; }
+.badge .b-out { fill: none; stroke: rgba(201, 163, 91, .55); stroke-width: 1.5; stroke-dasharray: 3 3; }
+.badge .b-in { fill: none; stroke: rgba(201, 163, 91, .25); }
+.badge .b-num { fill: rgba(201, 163, 91, .7); font: 900 15px var(--font-display); }
+.badge.earned .b-out { fill: var(--brass); stroke: #7d6230; stroke-dasharray: none; }
+.badge.earned .b-in { stroke: #f2d79c; stroke-width: 1.2; }
+.badge.earned .b-num { fill: #2a2214; }
+.stamp { animation: stamp .6s cubic-bezier(.2, .9, .3, 1.25) both; transform-origin: center; }
+@keyframes stamp { 0% { transform: scale(1.9) rotate(-14deg); opacity: 0; } 60% { transform: scale(.9) rotate(3deg); opacity: 1; } 100% { transform: none; } }
+
+/* ---------- hero ---------- */
+.hero { max-width: 1240px; margin: 0 auto; padding: 18px 20px 30px; display: grid; gap: 12px; }
+.hero h1 {
+  font: 900 clamp(76px, 15vw, 176px)/.86 var(--font-display); letter-spacing: .04em; color: var(--text);
+}
+.hl { display: inline-block; transition: color .25s, text-shadow .25s; }
+.hl.lit { color: var(--lamp); text-shadow: 0 0 22px rgba(255, 181, 74, .85), 0 0 4px #fff3c4; }
+.hero .sub { font-size: 21px; font-weight: 600; color: var(--soft); }
+.lede { max-width: 62ch; font-size: 18px; color: var(--soft); }
+.lede b { color: var(--lamp); font-weight: 600; }
+
+/* ---------- layout ---------- */
+.layout {
+  max-width: 1240px; margin: 0 auto; padding: 0 20px 56px;
+  display: grid; grid-template-columns: minmax(340px, 470px) minmax(0, 1fr); gap: 28px; align-items: start;
+}
+.tool { position: sticky; top: 14px; max-height: calc(100vh - 28px); overflow: auto; border-radius: 18px; }
+.content { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+
+/* ---------- machine ---------- */
+.case {
+  background: linear-gradient(180deg, #7a522e, #5b3c21 60%, #4d3219);
+  border-radius: 18px; padding: 10px; box-shadow: 0 16px 34px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .12);
+}
+.bar {
+  background: var(--paper); color: var(--paper-ink); border-radius: 8px; padding: 10px 12px 12px; margin-bottom: 10px;
+  font: 400 15px/1.45 var(--font-mono); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .08);
+}
+.bar-top { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.bar .red { color: var(--red); font-weight: 700; letter-spacing: .06em; }
+.bar-key { margin-top: 4px; }
+.bar-key b { font-weight: 700; letter-spacing: .12em; }
+.bar-type { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 2px 10px; font: 700 19px/1.3 var(--font-mono); letter-spacing: .08em; }
+.bar-type .grp { white-space: nowrap; }
+.bar-type .ch.done { color: #7a8a5c; }
+.bar-type .ch.next { background: var(--red); color: var(--paper); border-radius: 3px; padding: 0 1px; }
+.bar-msg { margin-top: 6px; font-family: var(--font-body); font-size: 14px; color: #4a4338; }
+.bar-msg.bad { color: var(--red); font-weight: 600; }
+.bar-msg.good { color: #3f6b22; font-weight: 600; }
+
+.machine {
+  background: radial-gradient(ellipse at 50% 0%, #1c1f1d, var(--housing) 70%);
+  border-radius: 12px; padding: 14px 12px 12px; display: grid; gap: 14px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), inset 0 -2px 6px rgba(0, 0, 0, .6);
+}
+.rotors { display: flex; justify-content: center; gap: 18px; }
+.rotor { display: grid; justify-items: center; gap: 4px; }
+.r-name { font-size: 12px; color: var(--muted); letter-spacing: .08em; text-transform: uppercase; font-weight: 600; }
+.r-name b { color: var(--brass); font-family: var(--font-display); font-size: 16px; letter-spacing: .04em; margin-right: 3px; }
+.r-btn {
+  width: 46px; height: 28px; border-radius: 6px; border: 1px solid #3a3f3b; background: #1f2321; cursor: pointer;
+  display: grid; place-items: center; color: var(--brass);
+}
+.r-btn:hover { border-color: var(--brass); }
+.r-btn svg { width: 16px; height: 16px; }
+.r-window {
+  width: 46px; height: 64px; border-radius: 6px; overflow: hidden; position: relative;
+  background: linear-gradient(180deg, #8f8a7c, #ece6d5 30%, #f6f1e3 50%, #ece6d5 70%, #8f8a7c);
+  box-shadow: inset 0 0 0 2px #0a0b0a, inset 0 3px 6px rgba(0, 0, 0, .55), 0 0 0 3px #2b2f2c;
+  display: grid; grid-template-rows: 1fr 1.4fr 1fr; place-items: center; font-family: var(--font-mono); font-weight: 700; color: #1a1915;
+}
+.r-prev, .r-next { font-size: 12px; opacity: .45; }
+.r-cur { font-size: 26px; line-height: 1; }
+.r-cur.tick { animation: tick .18s ease-out; }
+@keyframes tick { from { transform: translateY(10px); opacity: .3; } to { transform: none; opacity: 1; } }
+
+.board { display: grid; gap: var(--kg); justify-items: center; }
+.row { display: flex; gap: var(--kg); }
+.lamp {
+  width: var(--k); height: var(--k); border-radius: 50%; display: grid; place-items: center;
+  font: 700 17px var(--font-mono); color: #6f7168;
+  background: radial-gradient(circle at 50% 38%, #3d3e37, #1c1d19 70%);
+  border: 2px solid #2c2e29; transition: background .08s, color .08s, box-shadow .08s;
+}
+.lamp.on {
+  color: #2a1704; border-color: #e09a33;
+  background: radial-gradient(circle at 50% 45%, #fff6d0, var(--lamp) 52%, #c76a12);
+  box-shadow: 0 0 20px 5px rgba(255, 181, 74, .55);
+}
+.divider { height: 1px; background: #2b2f2c; margin: 0 6px; }
+.key {
+  width: var(--k); height: var(--k); border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+  font: 700 17px var(--font-mono); color: #f2efe6; padding: 0;
+  background: radial-gradient(circle at 50% 35%, #2b2d29, #0d0e0c 75%);
+  border: 3px solid #b8b6aa; box-shadow: 0 3px 0 #000, 0 4px 6px rgba(0, 0, 0, .5);
+  transition: transform .06s, box-shadow .06s;
+}
+.key:hover { border-color: #e6e2d3; }
+.key.down, .key:active { transform: translateY(2px); box-shadow: 0 1px 0 #000; }
+.kb-tip { text-align: center; font-size: 13px; color: var(--muted); }
+
+.tape {
+  background: var(--paper); color: var(--paper-ink); border-radius: 6px; padding: 10px 12px;
+  font: 700 16px/1.5 var(--font-mono); display: grid; gap: 2px;
+}
+.tape-row { display: grid; grid-template-columns: 4.6em 1fr; gap: 8px; align-items: baseline; }
+.tape-row .lab { font: 600 12px var(--font-body); text-transform: uppercase; letter-spacing: .1em; color: #6b6253; }
+.tape-row .val { letter-spacing: .08em; overflow-wrap: anywhere; min-height: 1.5em; }
+.tape-row.out .val { color: var(--red); }
+.tape-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+.tape-actions .note { font: 400 12px var(--font-body); color: #6b6253; }
+.tbtn {
+  font: 600 14px var(--font-body); border: 1px solid #b9ad92; background: #f7f0de; color: var(--paper-ink);
+  border-radius: 6px; padding: 6px 12px; cursor: pointer;
+}
+.tbtn:hover { border-color: var(--red); }
+
+details.plugs { background: #181b19; border-radius: 10px; border: 1px solid #2b2f2c; }
+details.plugs summary {
+  cursor: pointer; padding: 10px 12px; font-weight: 600; font-size: 15px; display: flex; justify-content: space-between; gap: 8px; list-style: none;
+}
+details.plugs summary::-webkit-details-marker { display: none; }
+details.plugs summary::after { content: "▾"; color: var(--brass); }
+details.plugs[open] summary::after { content: "▴"; }
+.plug-count { color: var(--brass); font-variant-numeric: tabular-nums; }
+.plug-body { padding: 0 10px 12px; display: grid; gap: 8px; }
+.sockets { display: grid; gap: 6px; justify-items: center; }
+.sockets .row { gap: 5px; }
+.socket {
+  width: 36px; height: 40px; border-radius: 6px; border: 2px solid #3a3f3b; background: #0f1110; cursor: pointer; padding: 0;
+  display: grid; grid-template-rows: auto auto; place-items: center; gap: 1px; font: 700 13px var(--font-mono); color: var(--soft);
+}
+.socket i { width: 18px; height: 8px; border-radius: 4px; background: #000; box-shadow: inset 0 1px 2px rgba(255, 255, 255, .08); display: block; }
+.socket.wired { border-color: var(--c); }
+.socket.wired i { background: var(--c); }
+.socket.pending { border-style: dashed; border-color: var(--lamp); color: var(--lamp); }
+.plug-msg { font-size: 13px; color: var(--muted); min-height: 1.3em; }
+
+/* ---------- content cards ---------- */
+.card { background: rgba(37, 42, 38, .96); border: 1px solid var(--line); border-radius: 12px; padding: 24px; }
+.card h2 { font: 900 34px/1.05 var(--font-display); letter-spacing: .02em; }
+.card > p { margin-top: 10px; max-width: 64ch; }
+.how-grid { display: grid; gap: 14px; margin-top: 14px; }
+.chain { display: flex; flex-wrap: wrap; gap: 6px 4px; align-items: flex-start; }
+.chip { display: grid; justify-items: center; gap: 2px; }
+.chip b {
+  width: 32px; height: 34px; display: grid; place-items: center; border-radius: 5px; font: 700 18px var(--font-mono);
+  background: #1a1d1b; border: 1px solid #3a3f3b;
+}
+.chip.k b { background: #0d0e0c; border: 2px solid #b8b6aa; border-radius: 50%; }
+.chip.l b { background: var(--lamp); color: #2a1704; border-radius: 50%; box-shadow: 0 0 12px rgba(255, 181, 74, .5); }
+.chip.r b { border-color: var(--brass); }
+.chip span { font-size: 11px; color: var(--muted); }
+.chain .sep { color: var(--muted); padding-top: 7px; font-size: 13px; }
+.path-cap { font-size: 14px; color: var(--muted); }
+.diagram-wrap { overflow-x: auto; background: #151816; border-radius: 10px; border: 1px solid #2b2f2c; padding: 8px; }
+#drum { display: block; width: 100%; min-width: 520px; height: auto; }
+#drum .box { fill: #1e2220; stroke: #3a3f3b; }
+#drum .box.rot { fill: #232724; stroke: var(--brass); stroke-opacity: .5; }
+#drum .blab { fill: var(--soft); font: 600 11px var(--font-body); }
+#drum .bpos { fill: var(--brass); font: 700 12px var(--font-mono); }
+#drum .dot { fill: #3b403c; }
+#drum .rowlab { fill: #6d736a; font: 700 9px var(--font-mono); }
+#drum .rowlab.k { fill: var(--text); font-size: 11px; }
+#drum .rowlab.l { fill: var(--lamp); font-size: 11px; }
+#drum .fwd { fill: none; stroke: var(--lamp); stroke-width: 2.4; stroke-linejoin: round; }
+#drum .back { fill: none; stroke: #e2675e; stroke-width: 2.4; stroke-linejoin: round; stroke-dasharray: 5 3; }
+#drum .end { fill: var(--lamp); }
+.facts { margin: 0; padding-left: 20px; display: grid; gap: 6px; color: var(--soft); max-width: 66ch; }
+.facts b { color: var(--text); }
+.aside { padding: 12px 16px; border-left: 3px solid var(--brass); background: rgba(201, 163, 91, .08); border-radius: 0 8px 8px 0; max-width: 66ch; }
+.aside .label { color: var(--brass); margin-right: 8px; }
+
+/* ---------- missions ---------- */
+.mission { scroll-margin-top: 16px; }
+.mission.active { border-color: rgba(255, 181, 74, .6); box-shadow: 0 0 0 1px rgba(255, 181, 74, .25); }
+.mission.solved { border-color: rgba(147, 198, 108, .5); }
+.m-head { display: grid; grid-template-columns: auto 1fr auto; gap: 16px; align-items: center; }
+.m-num { font: 900 64px/.9 var(--font-display); color: var(--brass); min-width: 1.1em; text-align: center; }
+.mission h2 { font-size: 32px; }
+.status { font-size: 13px; font-weight: 600; padding: 4px 12px; border-radius: 999px; white-space: nowrap; border: 1px dashed rgba(201, 163, 91, .6); color: var(--brass); }
+.mission.active .status { background: var(--lamp); color: #2a1704; border: 1px solid var(--lamp); }
+.mission.solved .status { background: var(--good); color: #1b2610; border: 1px solid var(--good); }
+.brief { margin-top: 14px; max-width: 64ch; }
+.slip {
+  margin: 16px 0; background: var(--paper); color: var(--paper-ink); border-radius: 4px; padding: 14px 16px;
+  font: 400 15px/1.5 var(--font-mono); box-shadow: 0 2px 0 rgba(0, 0, 0, .3); max-width: 560px;
+  background-image: repeating-linear-gradient(0deg, transparent 0 22px, rgba(179, 48, 42, .08) 22px 23px);
+}
+.slip .red { color: var(--red); font-weight: 700; letter-spacing: .08em; }
+.slip .big { font: 700 21px/1.4 var(--font-mono); letter-spacing: .12em; overflow-wrap: anywhere; }
+.slip-grid { display: grid; grid-template-columns: auto 1fr; gap: 2px 14px; margin-top: 4px; }
+.slip-grid dt { color: #6b6253; }
+.slip-grid dd { margin: 0; font-weight: 700; letter-spacing: .1em; }
+.slip hr { border: 0; border-top: 1px dashed #b9ad92; margin: 10px 0; }
+.m-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.m-progress { font-size: 15px; color: var(--soft); }
+.m-progress.bad { color: #f2a59c; }
+.btn { border-radius: 8px; padding: 11px 18px; font-weight: 600; cursor: pointer; border: 2px solid transparent; }
+.btn.primary { background: var(--lamp); color: #2a1704; }
+.btn.primary:hover { background: #ffc46e; }
+.btn.ghost { background: transparent; border-color: var(--line); }
+.btn.ghost:hover { border-color: var(--brass); }
+.btn.small { padding: 8px 14px; font-size: 15px; }
+.btn:disabled { opacity: .5; cursor: default; }
+.hints { margin-top: 16px; display: grid; gap: 10px; justify-items: start; }
+.hints ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-width: 64ch; }
+.hints ul:empty { display: none; }
+.hints li { padding: 10px 14px; border-left: 3px solid var(--brass); background: rgba(201, 163, 91, .08); border-radius: 0 6px 6px 0; }
+.hints li b { color: var(--brass); margin-right: 8px; }
+.hint-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.mission.solved .hints { display: none; }
+.win { margin-top: 18px; display: flex; gap: 18px; align-items: center; padding: 18px; border-radius: 8px; background: rgba(147, 198, 108, .1); border: 1px solid rgba(147, 198, 108, .45); }
+.win .badge { width: 80px; height: 80px; flex: none; }
+.win-title { font: 900 26px var(--font-display); color: var(--good); letter-spacing: .02em; }
+.win-msg { margin-top: 4px; max-width: 62ch; }
+.next { display: inline-block; margin-top: 10px; font-weight: 600; }
+
+/* crib */
+.crib { margin: 16px 0; display: grid; gap: 10px; }
+.crib-scroll { overflow-x: auto; padding: 12px; background: #151816; border-radius: 10px; border: 1px solid #2b2f2c; }
+.crib-row { display: flex; gap: 3px; width: max-content; }
+.crib-row + .crib-row { margin-top: 6px; transition: padding-left .18s ease-out; }
+.ct {
+  width: 24px; height: 32px; display: grid; place-items: center; border-radius: 4px;
+  font: 700 16px var(--font-mono); background: var(--paper); color: var(--paper-ink); flex: none;
+}
+.ct.w { background: #33392f; color: var(--lamp); border: 1px solid #55603f; }
+.ct.hit { background: var(--red); color: #fff; border-color: var(--red); }
+.crib-legend { font-size: 13px; color: var(--muted); display: flex; gap: 14px; flex-wrap: wrap; }
+.crib-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 5px; }
+.crib-controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.kbtn { width: 42px; height: 42px; border-radius: 8px; border: 1px solid var(--line); background: #1a1d1b; display: grid; place-items: center; cursor: pointer; color: var(--brass); }
+.kbtn:hover { border-color: var(--brass); }
+.kbtn svg { width: 18px; height: 18px; }
+.crib-pos { font-weight: 600; font-variant-numeric: tabular-nums; min-width: 9em; text-align: center; }
+.crib-msg { color: var(--soft); min-height: 1.5em; }
+.crib-msg.bad { color: #f2a59c; }
+.crib-msg.good { color: var(--good); font-weight: 600; }
+
+/* reward */
+.reward { scroll-margin-top: 16px; }
+.lock-count { color: var(--brass); font-weight: 600; margin-top: 8px; }
+.reward-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; margin-top: 18px; }
+.cert {
+  position: relative; background: var(--paper); color: var(--paper-ink); border-radius: 4px; padding: 26px 20px 22px;
+  text-align: center; display: grid; gap: 6px; font-family: var(--font-mono); overflow: hidden;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, .3);
+}
+.cert .c-top { font: 900 26px var(--font-display); letter-spacing: .14em; }
+.cert .c-small { font: 400 13px var(--font-body); color: #5b5346; }
+.cert .c-name { font: 700 26px/1.2 var(--font-mono); overflow-wrap: anywhere; border-bottom: 1px solid #b9ad92; padding-bottom: 8px; margin: 6px 0; }
+.cert .c-title { font: 600 19px var(--font-body); color: var(--red); }
+.cert .c-badges { display: flex; justify-content: center; gap: 6px; margin-top: 6px; }
+.cert .c-badges .badge { width: 34px; height: 34px; }
+.cert .c-stamp {
+  position: absolute; right: 10px; top: 16px; transform: rotate(14deg); border: 3px solid var(--red); color: var(--red);
+  font: 900 18px var(--font-display); letter-spacing: .12em; padding: 2px 8px; opacity: .8; border-radius: 4px;
+}
+.field label { display: block; font-weight: 600; margin-bottom: 6px; }
+.field input { width: 100%; font: 500 17px var(--font-body); padding: 12px; border-radius: 8px; border: 2px solid var(--line); background: #1a1d1b; color: var(--text); }
+.field input:focus { border-color: var(--lamp); }
+.keygen { display: grid; gap: 12px; align-content: start; }
+.keygen .slip { margin: 0; }
+.kg-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.kg-msg { font-size: 14px; color: var(--soft); }
+
+.foot {
+  max-width: 1240px; margin: 0 auto; padding: 4px 20px 48px; display: flex; justify-content: space-between;
+  gap: 16px; flex-wrap: wrap; align-items: center; color: var(--muted); font-size: 15px;
+}
+.foot p { max-width: 76ch; }
+.foot strong { color: var(--text); }
+
+/* ---------- small screens ---------- */
+@media (max-width: 860px) {
+  .layout { display: flex; flex-direction: column; align-items: stretch; gap: 18px; padding: 0 12px 44px; }
+  .tool { position: static; max-height: none; overflow: visible; }
+  .topbar { padding: 10px 14px; }
+  .hero { padding: 10px 14px 20px; }
+  .hero .sub { font-size: 18px; }
+  .lede { font-size: 16px; }
+  .card { padding: 18px; }
+  .card h2, .mission h2 { font-size: 26px; }
+  .m-head { grid-template-columns: auto 1fr; gap: 12px; }
+  .status { grid-column: 1 / -1; justify-self: start; }
+  .m-num { font-size: 48px; }
+  .win { flex-direction: column; align-items: flex-start; }
+  .mission, .reward { scroll-margin-top: 10px; }
+}
+@media (max-width: 420px) {
+  :root { --k: 32px; --kg: 5px; }
+  .lamp, .key { font-size: 14px; }
+  .key { border-width: 2px; }
+  .socket { width: 30px; height: 38px; }
+  .sockets .row { gap: 4px; }
+  .rotors { gap: 12px; }
+  .case { padding: 7px; }
+  .machine { padding: 12px 8px 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark">ENIGMA</span>
+    <span class="label brand-sub">Școala de agenți secreți · nivelul 2</span>
+  </div>
+  <div class="progress">
+    <span class="label brand-sub">Insignele tale</span>
+    <div class="badges" id="badges-top"></div>
+    <span class="progress-count" id="progress-count" aria-live="polite">0 / 5</span>
+  </div>
+</header>
+
+<section class="hero">
+  <p class="eyebrow">După Codul lui Cezar · joc pentru agenți de 10–13 ani</p>
+  <h1 id="titlu" aria-label="Enigma">ENIGMA</h1>
+  <p class="sub">Mașina de cifrat pe care toată lumea o credea de nespart</p>
+  <p class="lede">Cezar avea <b>25 de chei</b>. Enigma avea aproape <b>159 de miliarde de miliarde</b>. Învață să folosești mașina, trimite mesaje secrete, apoi sparge-o cu trucul matematicienilor de la Bletchley Park.</p>
+</section>
+
+<main class="layout">
+  <div class="tool" id="masina">
+    <div class="case">
+      <div class="bar" id="bar" aria-live="polite"></div>
+      <div class="machine">
+        <div class="rotors" id="rotors"></div>
+        <div class="board" id="lamps" aria-hidden="true"></div>
+        <div class="divider" aria-hidden="true"></div>
+        <div class="board" id="keys" role="group" aria-label="Tastatura mașinii"></div>
+        <p class="kb-tip">Poți folosi și tastatura calculatorului.</p>
+        <div class="tape" aria-label="Banda operatorului">
+          <div class="tape-row"><span class="lab">Tastat</span><span class="val" id="tape-in"></span></div>
+          <div class="tape-row out"><span class="lab">Lămpi</span><span class="val" id="tape-out"></span></div>
+          <div class="tape-actions">
+            <span class="note">Enigma nu avea tastă de ștergere.</span>
+            <button type="button" class="tbtn" id="restart">Ia-o de la capăt</button>
+          </div>
+        </div>
+        <details class="plugs" id="plugs">
+          <summary><span>Panoul cu fire</span><span class="plug-count" id="plug-count">0 din 10 fire</span></summary>
+          <div class="plug-body">
+            <p class="plug-msg" id="plug-msg">Apasă două litere ca să le legi cu un fir. Apasă o literă legată ca să scoți firul.</p>
+            <div class="sockets" id="sockets"></div>
+          </div>
+        </details>
+      </div>
+    </div>
+    <p class="sr" id="lamp-live" aria-live="polite"></p>
+  </div>
+
+  <div class="content">
+    <section class="card" aria-labelledby="cum-t">
+      <h2 id="cum-t">Ce se întâmplă când apeși o tastă</h2>
+      <p>Curentul electric pleacă de la tastă, trece prin fire și prin trei roți cu conexiuni încurcate, numite <strong>rotoare</strong>. Ajunge la reflector, se întoarce pe alt drum și aprinde o lampă. Apoi rotorul din dreapta se învârte cu un pas, așa că data viitoare curentul ia alt drum.</p>
+      <div class="how-grid">
+        <p class="path-cap" id="path-cap">Exemplu: tasta A, cu rotoarele pe A A A</p>
+        <div class="chain" id="chain" aria-live="polite"></div>
+        <div class="diagram-wrap"><svg id="drum" viewBox="0 0 600 330" role="img" aria-label="Drumul curentului prin mașina Enigma"></svg></div>
+        <ul class="facts">
+          <li><b>Rotoarele se mișcă.</b> Dreapta face un pas la fiecare tastă. După o tură completă îl împinge pe cel din mijloc, ca la kilometrajul unei mașini.</li>
+          <li><b>Reflectorul întoarce curentul.</b> De aceea aceeași setare și criptează, și decriptează. Și tot de aceea o literă nu devine niciodată ea însăși.</li>
+          <li><b>Firele schimbă literele între ele</b> înainte și după rotoare. Zece fire înmulțeau numărul de chei de peste 150 de mii de miliarde de ori.</li>
+        </ul>
+        <p class="aside"><span class="label">Știai că?</span>Enigma nu avea tastă de spațiu. Operatorii scriau X între cuvinte și trimiteau mesajul prin radio în grupe de câte 5 litere.</p>
+      </div>
+    </section>
+
+    <!-- 1 -->
+    <article class="card mission" id="misiunea-1" data-m="0" aria-labelledby="m1-t">
+      <header class="m-head">
+        <span class="m-num" aria-hidden="true">1</span>
+        <div><p class="eyebrow">Provocarea 1 · Test · ușor</p><h2 id="m1-t">Prima apăsare</h2></div>
+        <span class="status" data-status>De rezolvat</span>
+      </header>
+      <p class="brief">Ai primit o mașină Enigma. Înainte de orice mesaj, operatorii o testau. Pune toate cele trei rotoare pe A, apoi apasă tasta A de cinci ori și urmărește lămpile.</p>
+      <div class="slip" data-slip></div>
+      <div class="m-actions"><button type="button" class="btn primary" data-start>Pornește misiunea pe mașină</button><span class="m-progress" data-progress aria-live="polite"></span></div>
+      <div class="hints"><ul data-hints></ul><div class="hint-row"><button type="button" class="btn ghost small" data-hint-btn>Vreau un indiciu</button><button type="button" class="btn ghost small" data-autoset hidden>Pregătește mașina în locul meu</button></div></div>
+      <div class="win" data-win hidden><div data-win-badge></div><div>
+        <p class="win-title">Insigna 1 e a ta!</p>
+        <p class="win-msg">Ai văzut? Aceeași tastă a aprins de fiecare dată altă lampă: B, D, Z, G, O. La Cezar, A devenea mereu aceeași literă. Aici rotorul din dreapta se învârte la fiecare apăsare și schimbă tot drumul curentului.</p>
+        <a class="next" href="#misiunea-2">Mergi la provocarea 2 ↓</a></div></div>
+    </article>
+
+    <!-- 2 -->
+    <article class="card mission" id="misiunea-2" data-m="1" aria-labelledby="m2-t">
+      <header class="m-head">
+        <span class="m-num" aria-hidden="true">2</span>
+        <div><p class="eyebrow">Provocarea 2 · Criptare · ușor</p><h2 id="m2-t">Ordinul de plecare</h2></div>
+        <span class="status" data-status>De rezolvat</span>
+      </header>
+      <p class="brief">Căpitanul îți dă cheia zilei și un ordin. Pune rotoarele exact pe literele din caiet, apoi tastează ordinul. Literele care se aprind sunt mesajul secret pe care îl trimiți prin radio.</p>
+      <div class="slip" data-slip></div>
+      <div class="m-actions"><button type="button" class="btn primary" data-start>Pornește misiunea pe mașină</button><span class="m-progress" data-progress aria-live="polite"></span></div>
+      <div class="hints"><ul data-hints></ul><div class="hint-row"><button type="button" class="btn ghost small" data-hint-btn>Vreau un indiciu</button><button type="button" class="btn ghost small" data-autoset hidden>Pregătește mașina în locul meu</button></div></div>
+      <div class="win" data-win hidden><div data-win-badge></div><div>
+        <p class="win-title">Insigna 2 e a ta!</p>
+        <p class="win-msg">Ordinul a plecat ca CTENN DWWDB Z. Cine îl prinde la radio vede doar grupe de câte 5 litere, fără spații, și nu își dă seama unde se termină cuvintele.</p>
+        <a class="next" href="#misiunea-3">Mergi la provocarea 3 ↓</a></div></div>
+    </article>
+
+    <!-- 3 -->
+    <article class="card mission" id="misiunea-3" data-m="2" aria-labelledby="m3-t">
+      <header class="m-head">
+        <span class="m-num" aria-hidden="true">3</span>
+        <div><p class="eyebrow">Provocarea 3 · Decriptare · mediu</p><h2 id="m3-t">Buletinul de dimineață</h2></div>
+        <span class="status" data-status>De rezolvat</span>
+      </header>
+      <p class="brief">Ai primit un mesaj secret. Mașina nu are buton de decriptare. Găsește singur cum îl citești, folosind cheia zilei din caiet.</p>
+      <div class="slip" data-slip></div>
+      <div class="m-actions"><button type="button" class="btn primary" data-start>Pornește misiunea pe mașină</button><span class="m-progress" data-progress aria-live="polite"></span></div>
+      <div class="hints"><ul data-hints></ul><div class="hint-row"><button type="button" class="btn ghost small" data-hint-btn>Vreau un indiciu</button><button type="button" class="btn ghost small" data-autoset hidden>Pregătește mașina în locul meu</button></div></div>
+      <div class="win" data-win hidden><div data-win-badge></div><div>
+        <p class="win-title">Insigna 3 e a ta!</p>
+        <p class="win-msg">Mesajul era VREMEA SENINĂ. Ai tastat mesajul secret cu aceeași cheie și mașina ți-a dat mesajul clar. Datorită reflectorului, Enigma criptează și decriptează la fel. Ține minte și că mesajele de vreme se trimiteau în fiecare dimineață: îți vor folosi la provocarea 5.</p>
+        <a class="next" href="#misiunea-4">Mergi la provocarea 4 ↓</a></div></div>
+    </article>
+
+    <!-- 4 -->
+    <article class="card mission" id="misiunea-4" data-m="3" aria-labelledby="m4-t">
+      <header class="m-head">
+        <span class="m-num" aria-hidden="true">4</span>
+        <div><p class="eyebrow">Provocarea 4 · Panoul cu fire · mediu</p><h2 id="m4-t">Firele secrete</h2></div>
+        <span class="status" data-status>De rezolvat</span>
+      </header>
+      <p class="brief">Azi cheia zilei are și fire. Deschide panoul cu fire de sub tastatură și leagă perechile din caiet. Apoi decriptează mesajul.</p>
+      <div class="slip" data-slip></div>
+      <div class="m-actions"><button type="button" class="btn primary" data-start>Pornește misiunea pe mașină</button><span class="m-progress" data-progress aria-live="polite"></span></div>
+      <div class="hints"><ul data-hints></ul><div class="hint-row"><button type="button" class="btn ghost small" data-hint-btn>Vreau un indiciu</button><button type="button" class="btn ghost small" data-autoset hidden>Pregătește mașina în locul meu</button></div></div>
+      <div class="win" data-win hidden><div data-win-badge></div><div>
+        <p class="win-title">Insigna 4 e a ta!</p>
+        <p class="win-msg">MESAJ PRIMIT. Cu 3 rotoare alese din 5, pozițiile lor și 10 fire, Enigma avea aproape 159 de miliarde de miliarde de setări. Dacă le-ai încerca pe toate, câte una pe secundă, ți-ar lua de aproape 365 de ori vârsta Universului. De aceea germanii credeau că nimeni nu o poate sparge.</p>
+        <a class="next" href="#misiunea-5">Mergi la provocarea 5 ↓</a></div></div>
+    </article>
+
+    <!-- 5 -->
+    <article class="card mission" id="misiunea-5" data-m="4" aria-labelledby="m5-t">
+      <header class="m-head">
+        <span class="m-num" aria-hidden="true">5</span>
+        <div><p class="eyebrow">Provocarea 5 · Spargere · greu</p><h2 id="m5-t">Spărgătorii de la Bletchley Park</h2></div>
+        <span class="status" data-status>De rezolvat</span>
+      </header>
+      <p class="brief">Ai interceptat un mesaj și nu știi cheia. Dar știi că dușmanii trimit în fiecare dimineață un buletin meteo, deci undeva în mesaj apar cuvintele <strong>BULETIN METEO</strong>. Enigma are un punct slab: o literă nu devine niciodată ea însăși. Mută cuvântul sub mesaj și găsește singurul loc unde se poate potrivi.</p>
+      <div class="crib" id="crib">
+        <div class="crib-scroll">
+          <div class="crib-row" id="crib-ct" aria-label="Mesajul interceptat"></div>
+          <div class="crib-row" id="crib-word" aria-label="Cuvântul BULETINXMETEO"></div>
+        </div>
+        <p class="crib-legend"><span><i style="background:var(--paper)"></i>mesaj interceptat</span><span><i style="background:#33392f;border:1px solid #55603f"></i>cuvântul ghicit</span><span><i style="background:var(--red)"></i>literă care ar deveni ea însăși, deci imposibil</span></p>
+        <div class="crib-controls">
+          <button type="button" class="kbtn" id="crib-left" aria-label="Mută cuvântul la stânga"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13 3 6 10l7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <span class="crib-pos" id="crib-pos">Poziția 1 din 10</span>
+          <button type="button" class="kbtn" id="crib-right" aria-label="Mută cuvântul la dreapta"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m7 3 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <button type="button" class="btn primary small" id="crib-check">Aici se potrivește</button>
+        </div>
+        <p class="crib-msg" id="crib-msg" aria-live="polite"></p>
+      </div>
+      <div class="slip" data-slip></div>
+      <div class="m-actions"><button type="button" class="btn primary" data-start>Pornește misiunea pe mașină</button><span class="m-progress" data-progress aria-live="polite"></span></div>
+      <div class="hints"><ul data-hints></ul><div class="hint-row"><button type="button" class="btn ghost small" data-hint-btn>Vreau un indiciu</button><button type="button" class="btn ghost small" data-autoset hidden>Pregătește mașina în locul meu</button></div></div>
+      <div class="win" data-win hidden><div data-win-badge></div><div>
+        <p class="win-title">Insigna 5 e a ta!</p>
+        <p class="win-msg">ORA ȘASE, BULETIN METEO. Matematicieni polonezi conduși de Marian Rejewski au spart primii Enigma, încă din 1932. La Bletchley Park, în Anglia, Alan Turing și echipa lui au construit mașini numite „bombe”. Ele găseau cheia zilei pornind de la cuvinte ghicite, exact ca tine.</p>
+        <a class="next" href="#diploma">Vezi certificatul ↓</a></div></div>
+    </article>
+
+    <section class="card reward" id="diploma" aria-labelledby="dip-t">
+      <h2 id="dip-t">Certificatul de spărgător de coduri</h2>
+      <div id="reward-locked">
+        <p style="margin-top:10px;max-width:62ch">Certificatul se deschide când ai toate cele 5 insigne. Primești și un generator de chei ale zilei, ca să trimiți mesaje Enigma unui prieten.</p>
+        <p class="lock-count" id="lock-count">Ai 0 din 5 insigne.</p>
+      </div>
+      <div id="reward-open" hidden>
+        <div class="reward-grid">
+          <div style="display:grid;gap:12px;align-content:start">
+            <div class="cert" aria-live="polite">
+              <span class="c-stamp" aria-hidden="true">STRICT SECRET</span>
+              <p class="c-top">BLETCHLEY PARK</p>
+              <p class="c-small">Se certifică faptul că agentul</p>
+              <p class="c-name" id="c-name">Agentul fără nume</p>
+              <p class="c-small">a testat mașina, a trimis un ordin, a citit buletinul, a legat firele și a spart cheia zilei.</p>
+              <p class="c-title">Spărgător de coduri, gradul Enigma</p>
+              <div class="c-badges" id="c-badges"></div>
+            </div>
+            <div class="field">
+              <label for="c-name-input">Numele tău de agent</label>
+              <input id="c-name-input" type="text" maxlength="40" autocomplete="off" placeholder="de exemplu, Ana sau Agentul Bufnița">
+            </div>
+          </div>
+          <div class="keygen">
+            <p><strong>Cheia zilei pentru tine și un prieten.</strong> Generați o cheie, puneți-o amândoi pe mașină, apoi unul criptează și celălalt decriptează.</p>
+            <div class="slip" id="kg-slip"></div>
+            <div class="kg-actions">
+              <button type="button" class="btn primary small" id="kg-new">Cheie nouă</button>
+              <button type="button" class="btn ghost small" id="kg-apply">Pune cheia pe mașină</button>
+              <button type="button" class="btn ghost small" id="kg-copy">Copiază cheia</button>
+            </div>
+            <p class="kg-msg" id="kg-msg" aria-live="polite">Dați-vă cheia față în față, nu în același mesaj cu textul secret.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="foot">
+  <p><strong>Pentru profesori:</strong> 30–45 de minute. Concepte: cifru polialfabetic, cheia zilei, reciprocitate, punctul slab al reflectorului, atac cu text ghicit. Mașina e o simulare exactă a Enigma I (rotoare I-II-III, reflector B, inele pe A). Nivelul 1: <a href="https://claude.ai/artifact/6gfaKp3wtv8ncoX4zPMHcZ">Curierii lui Cezar</a>. Progresul rămâne doar în browserul de pe acest dispozitiv.</p>
+  <button type="button" class="btn ghost small" id="reset">Ia jocul de la capăt</button>
+</footer>
+
+<script>
+(() => {
+  'use strict';
+  const ALPHA = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  const mod = (n, m) => ((n % m) + m) % m;
+  const L = c => c.charCodeAt(0) - 65;
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const STORE = 'masina-enigma-v1';
+  const ROWS = ['QWERTZUIO', 'ASDFGHJK', 'PYXCVBNML'];
+  const ROTOR_NAMES = ['I', 'II', 'III'];
+  const SLOT_NAMES = ['stânga', 'mijloc', 'dreapta'];
+  const WIRE_COLORS = ['#e8b04b', '#5fb0e0', '#e0605a', '#8fc46a', '#c58be0', '#f08a3c', '#4fd1b5', '#e07fb0', '#a8b4ff', '#d9d36a'];
+
+  // ---------- Enigma I: rotoare I-II-III, reflector B, inele pe A ----------
+  const WIRING = ['EKMFLGDQVZNTOWYHXUSPAIBRCJ', 'AJDKSIRUXBLHWTMCQGZNPYFVOE', 'BDFHJLCPRTXVZNYEIWGAKMUSQO'].map(s => Array.from(s, L));
+  const INV = WIRING.map(w => { const v = []; w.forEach((o, i) => { v[o] = i; }); return v; });
+  const NOTCH = [L('Q'), L('E'), L('V')];
+  const REF = Array.from('YRUHQSLDPXNGOKMIEBFZCWVJAT', L);
+  function stepPos(p) {
+    const q = p.slice();
+    if (q[1] === NOTCH[1]) { q[0] = mod(q[0] + 1, 26); q[1] = mod(q[1] + 1, 26); }
+    else if (q[2] === NOTCH[2]) { q[1] = mod(q[1] + 1, 26); }
+    q[2] = mod(q[2] + 1, 26);
+    return q;
+  }
+  const fwd = (r, c, p) => mod(WIRING[r][mod(c + p, 26)] - p, 26);
+  const bwd = (r, c, p) => mod(INV[r][mod(c + p, 26)] - p, 26);
+  function encode(pos, plug, k) {
+    const q = stepPos(pos);
+    const e = plug[k];
+    const r1 = fwd(2, e, q[2]), m1 = fwd(1, r1, q[1]), l1 = fwd(0, m1, q[0]);
+    const rf = REF[l1];
+    const l2 = bwd(0, rf, q[0]), m2 = bwd(1, l2, q[1]), r2 = bwd(2, m2, q[2]);
+    return { pos: q, path: { k, e, r1, m1, l1, rf, l2, m2, r2, out: plug[r2], pos: q } };
+  }
+  function plugFromPairs(pairs) { const a = Array.from({ length: 26 }, (_, i) => i); pairs.forEach(([x, y]) => { a[x] = y; a[y] = x; }); return a; }
+  const parsePairs = s => (s || '').split(/\s+/).filter(Boolean).map(p => [L(p[0]), L(p[1])]);
+  function runText(start, pairs, text) {
+    let p = Array.from(start, L);
+    const plug = plugFromPairs(parsePairs(pairs));
+    let out = '';
+    for (const ch of text) { const r = encode(p, plug, L(ch)); p = r.pos; out += ALPHA[r.path.out]; }
+    return out;
+  }
+  const groups = s => s.replace(/(.{5})/g, '$1 ').trim();
+  const spaced = s => Array.from(s).join(' ');
+  const firesText = pairs => pairs.length ? pairs.map(([a, b]) => ALPHA[a] + '–' + ALPHA[b]).join('  ') : 'niciunul';
+
+  // ---------- missions ----------
+  const MISSIONS = [
+    { kind: 'test', label: 'Test', start: 'AAA', pairs: '', input: 'AAAAA',
+      hints: ['Rotoarele se pun din săgețile de lângă ferestrele lor. Toate trei trebuie să arate A.',
+              'Dacă ai greșit, apasă „Ia-o de la capăt”. Mașina se întoarce la pozițiile de dinaintea primei litere.',
+              'Prima lampă care se aprinde trebuie să fie B.'] },
+    { kind: 'enc', label: 'Criptare', start: 'LUP', pairs: '', input: 'NAVAXPLEACA',
+      hints: ['Cheia zilei e L U P: rotorul din stânga pe L, cel din mijloc pe U, cel din dreapta pe P. Pune-le înainte de prima literă.',
+              'X ține locul spațiului. Tastezi NAVA, apoi X, apoi PLEACA.',
+              'Primele două lămpi trebuie să fie C și T.'] },
+    { kind: 'dec', label: 'Decriptare', start: 'SOL', pairs: '', plain: 'VREMEAXSENINA',
+      hints: ['Nu există buton de decriptare. Pune aceeași cheie, S O L, și tastează chiar mesajul secret.',
+              'Dacă îți ies litere fără sens, rotoarele nu erau pe S O L la început. Apasă „Ia-o de la capăt”, apoi verifică rotoarele.',
+              'Primul cuvânt al mesajului clar este VREMEA.'] },
+    { kind: 'dec', label: 'Decriptare cu fire', start: 'CER', pairs: 'AM ET RS', plain: 'MESAJXPRIMIT',
+      hints: ['Deschide panoul cu fire de sub tastatură. Apasă A, apoi M, ca să le legi. La fel pentru E cu T și R cu S.',
+              'Înainte să tastezi, verifică: rotoarele pe C E R, exact 3 fire, nimic altceva legat.',
+              'Mesajul clar începe cu MESAJ.'] },
+    { kind: 'crack', label: 'Spargere', start: 'BHS', pairs: '', plain: 'ORAXSASEXBULETINXMETEO', crib: 'BULETINXMETEO',
+      hints: ['Mută cuvântul BULETINXMETEO cu săgețile, pe sub mesajul interceptat.',
+              'Dacă exact aceeași literă stă și sus, și jos, poziția e imposibilă, pentru că Enigma nu transformă niciodată o literă în ea însăși.',
+              'Caută poziția în care nu apare niciun pătrat roșu. Apoi apasă „Aici se potrivește”.'] }
+  ];
+  MISSIONS.forEach(m => {
+    if (m.plain) { m.input = runText(m.start, m.pairs, m.plain); m.output = m.plain; }
+    else m.output = runText(m.start, m.pairs, m.input);
+    m.pairList = parsePairs(m.pairs);
+    if (m.crib) { m.cribAt = m.plain.indexOf(m.crib); m.cribSpots = m.input.length - m.crib.length + 1; }
+  });
+
+  // ---------- state ----------
+  const state = {
+    pos: [0, 0, 0], pairs: [], tape: { in: '', out: '', start: null },
+    active: null, solved: [false, false, false, false, false], hints: [0, 0, 0, 0, 0],
+    crib: { pos: 0, found: false }, name: '', kg: null, lastPath: null
+  };
+  let booted = false, pendingSocket = null, lampTimer = null;
+  const plugArr = () => plugFromPairs(state.pairs);
+
+  function snapshot() {
+    return { pos: state.pos.slice(), pairs: state.pairs.map(p => p.slice()), tape: Object.assign({}, state.tape),
+      active: state.active, solved: state.solved.slice(), hints: state.hints.slice(), crib: Object.assign({}, state.crib), name: state.name, kg: state.kg };
+  }
+  function save() { if (!booted) return; try { localStorage.setItem(STORE, JSON.stringify(snapshot())); } catch (e) { /* fără stocare */ } }
+  const okLetter = n => Number.isInteger(n) && n >= 0 && n < 26;
+  function load(data) {
+    let d = data && Array.isArray(data.solved) ? data : null;
+    if (!d) { try { d = JSON.parse(localStorage.getItem(STORE) || 'null'); } catch (e) { d = null; } }
+    if (!d || typeof d !== 'object') return;
+    if (Array.isArray(d.pos) && d.pos.length === 3 && d.pos.every(okLetter)) state.pos = d.pos.slice();
+    if (Array.isArray(d.pairs)) {
+      const used = new Set();
+      state.pairs = d.pairs.filter(p => Array.isArray(p) && okLetter(p[0]) && okLetter(p[1]) && p[0] !== p[1] && !used.has(p[0]) && !used.has(p[1]) && used.add(p[0]) && used.add(p[1])).slice(0, 10);
+    }
+    if (d.tape && typeof d.tape.in === 'string' && typeof d.tape.out === 'string' && /^[A-Z]*$/.test(d.tape.in + d.tape.out) && d.tape.in.length === d.tape.out.length) {
+      state.tape = { in: d.tape.in, out: d.tape.out, start: Array.isArray(d.tape.start) && d.tape.start.every(okLetter) ? d.tape.start.slice() : null };
+    }
+    if (Number.isInteger(d.active) && d.active >= 0 && d.active < 5) state.active = d.active;
+    if (Array.isArray(d.solved) && d.solved.length === 5) state.solved = d.solved.map(Boolean);
+    if (Array.isArray(d.hints) && d.hints.length === 5) state.hints = d.hints.map(n => Math.max(0, Math.min(3, n | 0)));
+    if (d.crib && typeof d.crib === 'object') state.crib = { pos: Math.max(0, Math.min(MISSIONS[4].cribSpots - 1, d.crib.pos | 0)), found: !!d.crib.found };
+    if (typeof d.name === 'string') state.name = d.name.slice(0, 40);
+    if (d.kg && typeof d.kg.start === 'string' && /^[A-Z]{3}$/.test(d.kg.start) && typeof d.kg.pairs === 'string') state.kg = d.kg;
+  }
+
+  // ---------- badges ----------
+  function badgeSVG(n, earned) {
+    let teeth = '';
+    for (let i = 0; i < 24; i++) {
+      const a = i / 24 * Math.PI * 2;
+      teeth += (i ? 'L' : 'M') + (24 + 22 * Math.cos(a)).toFixed(2) + ' ' + (24 + 22 * Math.sin(a)).toFixed(2) +
+        'L' + (24 + 19.5 * Math.cos(a + Math.PI / 24)).toFixed(2) + ' ' + (24 + 19.5 * Math.sin(a + Math.PI / 24)).toFixed(2);
+    }
+    return '<svg class="badge ' + (earned ? 'earned' : '') + '" viewBox="0 0 48 48" aria-hidden="true"><path class="b-out" d="' + teeth + 'Z"/>' +
+      '<circle class="b-in" cx="24" cy="24" r="14.5"/><text class="b-num" x="24" y="25" text-anchor="middle" dominant-baseline="central">' + n + '</text></svg>';
+  }
+  function renderBadges(stamp) {
+    const html = MISSIONS.map((_, i) => badgeSVG(i + 1, state.solved[i])).join('');
+    $('#badges-top').innerHTML = html;
+    $('#c-badges').innerHTML = html;
+    if (stamp >= 0 && !reduceMotion) $('#badges-top').children[stamp].classList.add('stamp');
+    $('#progress-count').textContent = state.solved.filter(Boolean).length + ' / 5';
+  }
+
+  // ---------- machine build ----------
+  const lampEls = {}, keyEls = {}, sockEls = {};
+  const chevUp = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 13 6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const chevDown = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 7 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  function buildMachine() {
+    const rot = $('#rotors');
+    rot.innerHTML = [0, 1, 2].map(s =>
+      '<div class="rotor"><span class="r-name"><b>' + ROTOR_NAMES[s] + '</b>' + SLOT_NAMES[s] + '</span>' +
+      '<button type="button" class="r-btn" data-slot="' + s + '" data-d="1" aria-label="Rotorul ' + ROTOR_NAMES[s] + ' din ' + SLOT_NAMES[s] + ': litera următoare">' + chevUp + '</button>' +
+      '<div class="r-window" aria-live="polite"><span class="r-prev"></span><span class="r-cur"></span><span class="r-next"></span></div>' +
+      '<button type="button" class="r-btn" data-slot="' + s + '" data-d="-1" aria-label="Rotorul ' + ROTOR_NAMES[s] + ' din ' + SLOT_NAMES[s] + ': litera anterioară">' + chevDown + '</button></div>'
+    ).join('');
+    rot.addEventListener('click', e => {
+      const b = e.target.closest('.r-btn');
+      if (!b) return;
+      const s = +b.dataset.slot;
+      state.pos[s] = mod(state.pos[s] + (+b.dataset.d), 26);
+      setupChanged();
+    });
+    const lamps = $('#lamps'), keys = $('#keys'), socks = $('#sockets');
+    ROWS.forEach(r => {
+      const lr = document.createElement('div'); lr.className = 'row';
+      const kr = document.createElement('div'); kr.className = 'row';
+      const sr = document.createElement('div'); sr.className = 'row';
+      for (const ch of r) {
+        const c = L(ch);
+        const lamp = document.createElement('span'); lamp.className = 'lamp'; lamp.textContent = ch; lr.appendChild(lamp); lampEls[c] = lamp;
+        const key = document.createElement('button'); key.type = 'button'; key.className = 'key'; key.textContent = ch; key.setAttribute('aria-label', 'Tasta ' + ch);
+        key.addEventListener('click', () => pressKey(c));
+        kr.appendChild(key); keyEls[c] = key;
+        const so = document.createElement('button'); so.type = 'button'; so.className = 'socket'; so.innerHTML = '<span>' + ch + '</span><i></i>';
+        so.addEventListener('click', () => clickSocket(c));
+        sr.appendChild(so); sockEls[c] = so;
+      }
+      lamps.appendChild(lr); keys.appendChild(kr); socks.appendChild(sr);
+    });
+    $('#restart').addEventListener('click', restartTape);
+    document.addEventListener('keydown', e => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const t = e.target;
+      if (t && (t.closest('input, textarea, select, [contenteditable="true"]'))) return;
+      if (/^[a-zA-Z]$/.test(e.key)) { e.preventDefault(); pressKey(L(e.key.toUpperCase())); }
+    });
+  }
+
+  function renderRotors(animate) {
+    $$('.rotor').forEach((r, s) => {
+      const p = state.pos[s];
+      $('.r-prev', r).textContent = ALPHA[mod(p - 1, 26)];
+      const cur = $('.r-cur', r);
+      if (animate && cur.textContent !== ALPHA[p] && !reduceMotion) { cur.classList.remove('tick'); void cur.offsetWidth; cur.classList.add('tick'); }
+      cur.textContent = ALPHA[p];
+      $('.r-next', r).textContent = ALPHA[mod(p + 1, 26)];
+    });
+  }
+  function renderLamp(c) {
+    Object.values(lampEls).forEach(l => l.classList.remove('on'));
+    if (c != null) lampEls[c].classList.add('on');
+  }
+  function flashKey(c) {
+    const k = keyEls[c];
+    k.classList.add('down');
+    setTimeout(() => k.classList.remove('down'), 120);
+  }
+  function renderPlugboard() {
+    const pl = state.pairs;
+    Object.values(sockEls).forEach(s => { s.classList.remove('wired', 'pending'); s.style.removeProperty('--c'); s.setAttribute('aria-label', 'Priza ' + s.textContent + ', liberă'); });
+    pl.forEach(([a, b], i) => {
+      [a, b].forEach(x => {
+        const s = sockEls[x];
+        s.classList.add('wired'); s.style.setProperty('--c', WIRE_COLORS[i % WIRE_COLORS.length]);
+        s.setAttribute('aria-label', 'Priza ' + ALPHA[x] + ', legată cu ' + ALPHA[x === a ? b : a]);
+      });
+    });
+    if (pendingSocket != null) sockEls[pendingSocket].classList.add('pending');
+    $('#plug-count').textContent = pl.length + ' din 10 fire';
+  }
+  function plugMsg(t) { $('#plug-msg').textContent = t; }
+  function clickSocket(c) {
+    const idx = state.pairs.findIndex(p => p[0] === c || p[1] === c);
+    if (idx >= 0) {
+      const [a, b] = state.pairs[idx];
+      state.pairs.splice(idx, 1); pendingSocket = null;
+      plugMsg('Ai scos firul ' + ALPHA[a] + '–' + ALPHA[b] + '.');
+      setupChanged(); return;
+    }
+    if (pendingSocket == null) { pendingSocket = c; plugMsg('Acum apasă litera cu care vrei să legi ' + ALPHA[c] + '.'); renderPlugboard(); return; }
+    if (pendingSocket === c) { pendingSocket = null; plugMsg('Ai renunțat. Apasă două litere ca să le legi.'); renderPlugboard(); return; }
+    if (state.pairs.length >= 10) { pendingSocket = null; plugMsg('Ai deja 10 fire, cât foloseau și operatorii. Scoate unul ca să legi altul.'); renderPlugboard(); return; }
+    state.pairs.push([pendingSocket, c]);
+    plugMsg('Ai legat ' + ALPHA[pendingSocket] + ' cu ' + ALPHA[c] + '.');
+    pendingSocket = null;
+    setupChanged();
+  }
+  function renderTape() {
+    $('#tape-in').textContent = state.tape.in ? groups(state.tape.in) : '—';
+    $('#tape-out').textContent = state.tape.out ? groups(state.tape.out) : '—';
+  }
+  function clearTape() { state.tape = { in: '', out: '', start: null }; renderLamp(null); }
+  function setupChanged() {
+    clearTape();
+    renderRotors(false); renderPlugboard(); renderTape(); refreshMissionUI(); save();
+  }
+  function restartTape() {
+    if (state.tape.start) state.pos = state.tape.start.slice();
+    clearTape();
+    renderRotors(false); renderTape(); refreshMissionUI(); save();
+  }
+
+  function pressKey(c) {
+    if (state.tape.in.length >= 300) clearTape();
+    if (!state.tape.in) state.tape.start = state.pos.slice();
+    const r = encode(state.pos, plugArr(), c);
+    state.pos = r.pos;
+    state.tape.in += ALPHA[c];
+    state.tape.out += ALPHA[r.path.out];
+    state.lastPath = r.path;
+    flashKey(c);
+    renderLamp(r.path.out);
+    clearTimeout(lampTimer);
+    $('#lamp-live').textContent = 'Lampa ' + ALPHA[r.path.out];
+    renderRotors(true); renderTape(); renderPath(r.path, false);
+    const ev = evaluate();
+    if (ev && ev.s === 'done' && !state.solved[state.active]) solve(state.active);
+    refreshMissionUI();
+    save();
+  }
+
+  // ---------- mission logic ----------
+  function evaluate() {
+    const i = state.active;
+    if (i == null) return null;
+    const m = MISSIONS[i], tin = state.tape.in, tout = state.tape.out;
+    if (!tin) return { s: 'ready' };
+    for (let j = 0; j < tin.length; j++) {
+      if (j >= m.input.length) return { s: 'long' };
+      if (tin[j] !== m.input[j]) return { s: 'typo', j };
+      if (tout[j] !== m.output[j]) return { s: 'setup', j };
+    }
+    return tin.length === m.input.length ? { s: 'done' } : { s: 'progress', n: tin.length };
+  }
+  function statusText(ev, m) {
+    const key = spaced(m.start), fires = firesText(m.pairList);
+    switch (ev.s) {
+      case 'ready': return { t: 'Pune rotoarele pe ' + key + ', firele: ' + fires + '. Apoi tastează prima literă: ' + m.input[0] + '.', c: '' };
+      case 'progress': return { t: 'Bine! ' + ev.n + ' din ' + m.input.length + ' litere. Următoarea: ' + m.input[ev.n] + '.', c: '' };
+      case 'typo': return { t: 'Ai tastat ' + state.tape.in[ev.j] + ' în loc de ' + m.input[ev.j] + '. Apasă „Ia-o de la capăt” și tastează din nou.', c: 'bad' };
+      case 'setup': return { t: 'Lampa ' + state.tape.out[ev.j] + ' nu e cea așteptată, deci mașina nu era pregătită corect. Apasă „Ia-o de la capăt”, pune rotoarele pe ' + key + ' (firele: ' + fires + ') și reîncearcă.', c: 'bad' };
+      case 'long': return { t: 'Ai tastat mai multe litere decât are mesajul. Apasă „Ia-o de la capăt”.', c: 'bad' };
+      case 'done': return { t: 'Misiune îndeplinită! Insigna ' + (state.active + 1) + ' e a ta.', c: 'good' };
+    }
+    return { t: '', c: '' };
+  }
+  function renderBar() {
+    const bar = $('#bar');
+    const i = state.active;
+    if (i == null) {
+      bar.innerHTML = '<div class="bar-top"><span class="red">MOD LIBER</span><span>Rotoare ' + spaced(state.pos.map(p => ALPHA[p]).join('')) + '</span></div>' +
+        '<p class="bar-msg">Tastează orice. Ca să joci, alege o provocare și apasă „Pornește misiunea pe mașină”.</p>';
+      return;
+    }
+    const m = MISSIONS[i], ev = evaluate(), st = statusText(ev, m);
+    const done = (ev.s === 'progress' || ev.s === 'done') ? state.tape.in.length : 0;
+    let letters = '';
+    for (let j = 0; j < m.input.length; j++) {
+      if (j % 5 === 0) letters += (j ? '</span>' : '') + '<span class="grp">';
+      const cls = j < done ? 'done' : (j === done && ev.s !== 'done' && ev.s !== 'typo' && ev.s !== 'setup' && ev.s !== 'long' ? 'next' : '');
+      letters += '<span class="ch ' + cls + '">' + m.input[j] + '</span>';
+    }
+    letters += '</span>';
+    bar.innerHTML = '<div class="bar-top"><span class="red">MISIUNEA ' + (i + 1) + ' · ' + m.label.toUpperCase() + '</span></div>' +
+      '<p class="bar-key">Rotoare: <b>' + spaced(m.start) + '</b> · Fire: <b>' + firesText(m.pairList) + '</b></p>' +
+      '<div class="bar-type" aria-label="De tastat: ' + m.input + '">' + letters + '</div>' +
+      '<p class="bar-msg ' + st.c + '">' + st.t + '</p>';
+  }
+
+  const missionEls = [];
+  function slipHTML(i) {
+    const m = MISSIONS[i];
+    if (m.kind === 'crack' && !state.crib.found) {
+      return '<span class="red">MESAJ INTERCEPTAT</span><p class="big">' + groups(m.input) + '</p><hr><dl class="slip-grid"><dt>Rotoare</dt><dd>? ? ?</dd><dt>Fire</dt><dd>?</dd></dl>';
+    }
+    const what = m.kind === 'enc' || m.kind === 'test' ? 'DE TASTAT' : 'MESAJ SECRET';
+    const head = m.kind === 'crack' ? 'CHEIA GĂSITĂ DE BOMBĂ' : 'CHEIA ZILEI';
+    return '<span class="red">' + head + '</span><dl class="slip-grid"><dt>Rotoare</dt><dd>' + spaced(m.start) + '</dd><dt>Fire</dt><dd>' + firesText(m.pairList) + '</dd></dl>' +
+      '<hr><span class="red">' + what + '</span><p class="big">' + groups(m.input) + '</p>' +
+      (m.kind === 'enc' ? '<p style="font-size:13px;color:#6b6253;margin-top:4px">X ține locul spațiului: NAVA X PLEACA</p>' : '');
+  }
+  function initMissions() {
+    $$('.mission').forEach(art => {
+      const i = +art.dataset.m;
+      missionEls[i] = art;
+      $('[data-start]', art).addEventListener('click', () => activate(i, false));
+      $('[data-autoset]', art).addEventListener('click', () => activate(i, true));
+      $('[data-hint-btn]', art).addEventListener('click', () => { if (state.hints[i] < 3) { state.hints[i]++; renderHints(i); save(); } });
+      $('[data-win-badge]', art).innerHTML = badgeSVG(i + 1, true);
+    });
+  }
+  function activate(i, autoset) {
+    state.active = i;
+    if (autoset) { state.pos = Array.from(MISSIONS[i].start, L); state.pairs = MISSIONS[i].pairList.map(p => p.slice()); pendingSocket = null; }
+    clearTape();
+    if (MISSIONS[i].pairList.length) $('#plugs').open = true;
+    renderRotors(false); renderPlugboard(); renderTape(); refreshMissionUI(); save();
+    const mach = $('#masina');
+    const r = mach.getBoundingClientRect();
+    if (r.top < 0 || r.top > window.innerHeight * .6) mach.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+  }
+  function renderHints(i) {
+    const art = missionEls[i], m = MISSIONS[i], n = state.hints[i], left = 3 - n;
+    $('[data-hints]', art).innerHTML = m.hints.slice(0, n).map((h, j) => '<li><b>Indiciul ' + (j + 1) + '</b>' + h + '</li>').join('');
+    const b = $('[data-hint-btn]', art);
+    b.disabled = left === 0;
+    b.textContent = left === 0 ? 'Ai folosit toate indiciile' : n === 0 ? 'Vreau un indiciu (3 disponibile)' : left === 1 ? 'Încă un indiciu (ultimul)' : 'Încă un indiciu (' + left + ' rămase)';
+    $('[data-autoset]', art).hidden = !(left === 0 && (m.kind !== 'crack' || state.crib.found));
+  }
+  function renderMission(i) {
+    const art = missionEls[i], m = MISSIONS[i], solved = state.solved[i], active = state.active === i;
+    art.classList.toggle('solved', solved);
+    art.classList.toggle('active', active && !solved);
+    $('[data-status]', art).textContent = solved ? 'Insignă câștigată' : active ? 'Pe mașină acum' : 'De rezolvat';
+    $('[data-slip]', art).innerHTML = slipHTML(i);
+    const startBtn = $('[data-start]', art);
+    const locked = m.kind === 'crack' && !state.crib.found;
+    startBtn.hidden = locked;
+    startBtn.textContent = active ? 'Reia misiunea de la zero' : solved ? 'Joacă din nou pe mașină' : 'Pornește misiunea pe mașină';
+    const pr = $('[data-progress]', art);
+    if (active && !locked) {
+      const ev = evaluate(), st = statusText(ev, m);
+      pr.textContent = ev.s === 'ready' ? 'Misiunea e pe mașină. Urmărește foaia de deasupra tastaturii.' : st.t;
+      pr.className = 'm-progress' + (st.c === 'bad' ? ' bad' : '');
+    } else { pr.textContent = locked ? 'Găsește întâi locul cuvântului ca să afli cheia.' : ''; pr.className = 'm-progress'; }
+    $('[data-win]', art).hidden = !solved;
+    renderHints(i);
+  }
+  function refreshMissionUI() { renderBar(); missionEls.forEach((_, i) => renderMission(i)); }
+  function solve(i) {
+    state.solved[i] = true;
+    renderBadges(i);
+    renderReward();
+    setTimeout(() => {
+      if (reduceMotion) return;
+      const b = $('[data-win-badge] svg', missionEls[i]);
+      if (b) { b.classList.remove('stamp'); void b.getBoundingClientRect(); b.classList.add('stamp'); }
+    }, 0);
+  }
+
+  // ---------- crib (provocarea 5) ----------
+  function renderCrib() {
+    const m = MISSIONS[4], p = state.crib.pos;
+    const ct = $('#crib-ct'), wd = $('#crib-word');
+    let hits = 0;
+    const hitIdx = new Set();
+    for (let j = 0; j < m.crib.length; j++) if (m.input[p + j] === m.crib[j]) { hits++; hitIdx.add(j); }
+    ct.innerHTML = Array.from(m.input, (c, j) => '<span class="ct' + (hitIdx.has(j - p) ? ' hit' : '') + '">' + c + '</span>').join('');
+    wd.innerHTML = Array.from(m.crib, (c, j) => '<span class="ct w' + (hitIdx.has(j) ? ' hit' : '') + '">' + c + '</span>').join('');
+    wd.style.paddingLeft = (p * 27) + 'px';
+    const sc = $('.crib-scroll');
+    if (sc.scrollWidth > sc.clientWidth) sc.scrollLeft = Math.max(0, p * 27 + m.crib.length * 27 - sc.clientWidth + 30);
+    $('#crib-pos').textContent = 'Poziția ' + (p + 1) + ' din ' + m.cribSpots;
+    $('#crib-left').disabled = state.crib.found;
+    $('#crib-right').disabled = state.crib.found;
+    $('#crib-check').disabled = state.crib.found;
+    const msg = $('#crib-msg');
+    if (state.crib.found) { msg.textContent = 'Ai găsit locul! Bomba de la Bletchley Park a folosit cuvântul tău și a aflat cheia zilei. Uite-o în caiet, mai jos.'; msg.className = 'crib-msg good'; }
+    else { msg.textContent = hits ? hits + (hits === 1 ? ' literă ar deveni ea însăși aici.' : ' litere ar deveni ele însele aici.') : 'Nicio literă nu se lovește aici.'; msg.className = 'crib-msg' + (hits ? ' bad' : ''); }
+    return hits;
+  }
+  function initCrib() {
+    const m = MISSIONS[4];
+    $('#crib-left').addEventListener('click', () => { state.crib.pos = mod(state.crib.pos - 1, m.cribSpots); renderCrib(); save(); });
+    $('#crib-right').addEventListener('click', () => { state.crib.pos = mod(state.crib.pos + 1, m.cribSpots); renderCrib(); save(); });
+    $('#crib-check').addEventListener('click', () => {
+      const hits = renderCrib(), msg = $('#crib-msg');
+      if (hits) { msg.textContent = 'Aici nu se poate. ' + (hits === 1 ? 'O literă ar deveni ea însăși' : hits + ' litere ar deveni ele însele') + ', iar Enigma nu face asta niciodată.'; msg.className = 'crib-msg bad'; return; }
+      if (state.crib.pos !== m.cribAt) { msg.textContent = 'Nicio literă nu se lovește, dar cheia nu iese de aici. Mai caută.'; msg.className = 'crib-msg bad'; return; }
+      state.crib.found = true;
+      renderCrib(); refreshMissionUI(); save();
+    });
+  }
+
+  // ---------- path diagram ----------
+  const DG = { y: i => 30 + i * 10.4, xKey: 568, xE: 512, xB1: 392, xB2: 272, xB3: 152, xRef: 70 };
+  let pathG, rowLabs = [], posLabs = [];
+  function buildDiagram() {
+    const svg = $('#drum'), NS = 'http://www.w3.org/2000/svg';
+    const el = (t, a, p) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); (p || svg).appendChild(e); return e; };
+    const boxes = [
+      { x0: 50, x1: 90, name: 'Reflector', cls: 'box' },
+      { x0: DG.xB3, x1: DG.xB2, name: 'Rotor I', cls: 'box rot', slot: 0 },
+      { x0: DG.xB2, x1: DG.xB1, name: 'Rotor II', cls: 'box rot', slot: 1 },
+      { x0: DG.xB1, x1: DG.xE, name: 'Rotor III', cls: 'box rot', slot: 2 },
+      { x0: DG.xE, x1: DG.xKey - 8, name: 'Fire', cls: 'box' }
+    ];
+    boxes.forEach(b => {
+      el('rect', { x: b.x0, y: 22, width: b.x1 - b.x0, height: 278, rx: 6, class: b.cls });
+      el('text', { x: (b.x0 + b.x1) / 2, y: 14, class: 'blab', 'text-anchor': 'middle' }).textContent = b.name;
+      if (b.slot != null) posLabs[b.slot] = el('text', { x: (b.x0 + b.x1) / 2, y: 318, class: 'bpos', 'text-anchor': 'middle' });
+    });
+    el('text', { x: 598, y: 14, class: 'blab', 'text-anchor': 'end' }).textContent = 'Tastă';
+    el('text', { x: 70, y: 318, class: 'bpos', 'text-anchor': 'middle' }).textContent = 'B';
+    el('text', { x: 541, y: 318, class: 'bpos', 'text-anchor': 'middle' }).textContent = 'poziții';
+    [DG.xB3, DG.xB2, DG.xB1, DG.xE].forEach(x => { for (let i = 0; i < 26; i++) el('circle', { cx: x, cy: DG.y(i), r: 1.6, class: 'dot' }); });
+    for (let i = 0; i < 26; i++) rowLabs[i] = el('text', { x: 590, y: DG.y(i) + 3, class: 'rowlab', 'text-anchor': 'middle' });
+    rowLabs.forEach((t, i) => { t.textContent = ALPHA[i]; });
+    pathG = el('g', {});
+  }
+  function renderPath(p, demo) {
+    const y = DG.y;
+    const f = [[DG.xKey, y(p.k)], [DG.xE, y(p.e)], [DG.xB1, y(p.r1)], [DG.xB2, y(p.m1)], [DG.xB3, y(p.l1)], [DG.xRef, y(p.l1)], [DG.xRef, y(p.rf)]];
+    const b = [[DG.xRef, y(p.rf)], [DG.xB3, y(p.rf)], [DG.xB2, y(p.l2)], [DG.xB1, y(p.m2)], [DG.xE, y(p.r2)], [DG.xKey, y(p.out)]];
+    const pts = a => a.map(q => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' ');
+    pathG.innerHTML = '<polyline class="back" points="' + pts(b) + '"/><polyline class="fwd" points="' + pts(f) + '"/>' +
+      '<circle class="end" cx="' + DG.xKey + '" cy="' + y(p.k) + '" r="3.5" style="fill:var(--text)"/>' +
+      '<circle class="end" cx="' + DG.xKey + '" cy="' + y(p.out) + '" r="4.5"/>';
+    rowLabs.forEach((t, i) => t.setAttribute('class', 'rowlab' + (i === p.k ? ' k' : i === p.out ? ' l' : '')));
+    posLabs.forEach((t, s) => { t.textContent = ALPHA[p.pos[s]]; });
+    const steps = [['k', p.k, 'tasta'], ['', p.e, 'fire'], ['r', p.r1, 'III'], ['r', p.m1, 'II'], ['r', p.l1, 'I'], ['', p.rf, 'reflector'], ['r', p.l2, 'I'], ['r', p.m2, 'II'], ['r', p.r2, 'III'], ['l', p.out, 'lampa']];
+    $('#chain').innerHTML = steps.map((s, j) => (j ? '<span class="sep" aria-hidden="true">›</span>' : '') + '<span class="chip ' + s[0] + '"><b>' + ALPHA[s[1]] + '</b><span>' + s[2] + '</span></span>').join('');
+    $('#path-cap').textContent = demo ? 'Exemplu: tasta A, cu rotoarele pe A A A. Apasă o tastă pe mașină ca să vezi drumul tău.' :
+      'Ultima tastă: ' + ALPHA[p.k] + ' a aprins lampa ' + ALPHA[p.out] + '. Rotoarele erau atunci pe ' + spaced(p.pos.map(x => ALPHA[x]).join('')) + '.';
+  }
+
+  // ---------- reward ----------
+  function renderReward() {
+    const n = state.solved.filter(Boolean).length;
+    $('#reward-locked').hidden = n === 5;
+    $('#reward-open').hidden = n !== 5;
+    $('#lock-count').textContent = 'Ai ' + n + ' din 5 insigne.';
+  }
+  function randomInts(n) {
+    const a = new Uint32Array(n);
+    try { crypto.getRandomValues(a); } catch (e) { for (let i = 0; i < n; i++) a[i] = Math.floor(Math.random() * 4294967296); }
+    return Array.from(a);
+  }
+  function newKey() {
+    const r = randomInts(12);
+    const start = r.slice(0, 3).map(x => ALPHA[x % 26]).join('');
+    const pool = ALPHA.split('');
+    const pick = x => pool.splice(x % pool.length, 1)[0];
+    const pairs = [0, 1, 2].map(i => pick(r[3 + i * 2]) + pick(r[4 + i * 2])).join(' ');
+    state.kg = { start, pairs };
+  }
+  function renderKey() {
+    const k = state.kg;
+    $('#kg-slip').innerHTML = '<span class="red">CHEIA ZILEI</span><dl class="slip-grid"><dt>Rotoare</dt><dd>' + spaced(k.start) + '</dd><dt>Fire</dt><dd>' + firesText(parsePairs(k.pairs)) + '</dd></dl>';
+  }
+  function initReward() {
+    const ni = $('#c-name-input');
+    ni.value = state.name;
+    const rn = () => { $('#c-name').textContent = state.name.trim() || 'Agentul fără nume'; };
+    ni.addEventListener('input', () => { state.name = ni.value.slice(0, 40); rn(); save(); });
+    rn();
+    if (!state.kg) newKey();
+    renderKey();
+    $('#kg-new').addEventListener('click', () => { newKey(); renderKey(); $('#kg-msg').textContent = 'Cheie nouă gata. Dați-o prietenului față în față.'; save(); });
+    $('#kg-apply').addEventListener('click', () => {
+      state.pos = Array.from(state.kg.start, L);
+      state.pairs = parsePairs(state.kg.pairs);
+      state.active = null; pendingSocket = null;
+      $('#plugs').open = true;
+      setupChanged();
+      $('#kg-msg').textContent = 'Cheia e pe mașină. Tastează mesajul și trimite-i prietenului literele aprinse.';
+      const mach = $('#masina'); if (mach.getBoundingClientRect().top < 0) mach.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth' });
+    });
+    $('#kg-copy').addEventListener('click', () => {
+      const k = state.kg, txt = 'Enigma · Rotoare: ' + spaced(k.start) + ' · Fire: ' + firesText(parsePairs(k.pairs));
+      const msg = $('#kg-msg');
+      if (!navigator.clipboard || !navigator.clipboard.writeText) { msg.textContent = 'Nu am putut copia. Scrie cheia de mână pe o foaie.'; return; }
+      navigator.clipboard.writeText(txt).then(() => { msg.textContent = 'Copiat! Dă-i cheia prietenului separat de mesaj.'; }, () => { msg.textContent = 'Nu am putut copia. Scrie cheia de mână pe o foaie.'; });
+    });
+  }
+
+  // ---------- reset ----------
+  let resetTimer = null;
+  $('#reset').addEventListener('click', e => {
+    const b = e.currentTarget;
+    if (!resetTimer) {
+      b.textContent = 'Sigur? Apasă din nou';
+      resetTimer = setTimeout(() => { resetTimer = null; b.textContent = 'Ia jocul de la capăt'; }, 4000);
+      return;
+    }
+    clearTimeout(resetTimer); resetTimer = null; b.textContent = 'Ia jocul de la capăt';
+    Object.assign(state, { pos: [0, 0, 0], pairs: [], active: null, solved: [false, false, false, false, false], hints: [0, 0, 0, 0, 0], crib: { pos: 0, found: false }, name: '' });
+    pendingSocket = null;
+    $('#c-name-input').value = ''; $('#c-name').textContent = 'Agentul fără nume';
+    $('#plugs').open = false;
+    setupChanged(); renderCrib(); renderBadges(-1); renderReward();
+    renderPath(encode([0, 0, 0], plugFromPairs([]), 0).path, true);
+    window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+  });
+
+  // ---------- title ----------
+  function buildTitle() {
+    const h = $('#titlu');
+    h.innerHTML = Array.from(h.textContent.trim(), c => '<span class="hl" aria-hidden="true">' + c + '</span>').join('');
+  }
+  function animateTitle() {
+    if (reduceMotion) return;
+    $$('#titlu .hl').forEach((s, i) => {
+      setTimeout(() => { s.classList.add('lit'); setTimeout(() => s.classList.remove('lit'), 320); }, 350 + i * 190);
+    });
+  }
+
+  // ---------- boot ----------
+  function start(data) {
+    load(data || {});
+    buildTitle();
+    buildMachine();
+    buildDiagram();
+    initMissions();
+    initCrib();
+    initReward();
+    renderRotors(false); renderPlugboard(); renderTape(); renderLamp(null);
+    if (state.pairs.length) $('#plugs').open = true;
+    renderBadges(-1); renderReward(); renderCrib();
+    booted = true;
+    refreshMissionUI();
+    renderPath(encode([0, 0, 0], plugFromPairs([]), 0).path, true);
+    save();
+    animateTitle();
+  }
+  const hot = window.claude && window.claude.hot;
+  try { if (hot && hot.snapshot) hot.snapshot(() => snapshot()); } catch (e) { /* ignore */ }
+  if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
+})();
+</script>
+</body>
+</html>
